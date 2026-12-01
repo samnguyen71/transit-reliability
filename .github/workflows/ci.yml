@@ -72,3 +72,33 @@ jobs:
         run: docker build -t transit-api ./api
       - name: Check the app imports
         run: docker run --rm transit-api python -c "import transit_api.main"
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Typecheck and build
+        run: npm run build
+
+  web-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the Docker image (Caddy with the map)
+        run: docker build -t transit-web ./web
+      - name: Check the Caddyfile and the built page
+        run: |
+          docker run --rm -e SITE_ADDRESS=:80 \
+            -v "$PWD/proxy/Caddyfile:/etc/caddy/Caddyfile:ro" transit-web \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          docker run --rm transit-web test -f /srv/index.html
