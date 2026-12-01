@@ -8,3 +8,6 @@ __pycache__/
 .venv/
 .pytest_cache/
 .ruff_cache/
+
+# Private keys (an SSH key for the VM lives in ~/.ssh, never here).
+*.pem
