@@ -119,6 +119,27 @@ def test_hours_direction_needs_route(client):
     assert client.get("/reliability/hours?direction_id=0").status_code == 422
 
 
+# /reliability/routes -------------------------------------------------------------------
+
+def test_routes_each_and_network(client):
+    body = client.get("/reliability/routes", params=ALL).json()
+    assert body["dates"] == 3  # the holiday, FRI, SAT; the outage is excluded
+    assert [r["route_id"] for r in body["routes"]] == ["R1", "R2"]
+    r1 = {k["kind"]: k for k in body["routes"][0]["kinds"]}
+    assert (r1["timepoint"]["observed"], r1["timepoint"]["on_time"]) == (18, 14)
+    assert r1["last_stop"]["late"] == 2
+    tp = next(k for k in body["network"] if k["kind"] == "timepoint")
+    assert (tp["observed"], tp["on_time"]) == (23, 19)
+
+
+def test_routes_day_type(client):
+    body = client.get("/reliability/routes", params={**ALL, "day_type": "weekend"}).json()
+    # Saturday, and the holiday Monday (weekend service)
+    assert body["dates"] == 2
+    assert [r["route_id"] for r in body["routes"]] == ["R1"]
+
+
+
 # ETag and the store --------------------------------------------------------------------
 
 def test_etag_304_then_new_file(client, tmp_path):
