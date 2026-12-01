@@ -57,7 +57,7 @@ services:
         max-file: "3"
 
   proxy:
-    image: caddy:2-alpine
+    build: ./web  # Caddy, with the map's built files in /srv
     restart: unless-stopped
     depends_on: [api]
     environment:

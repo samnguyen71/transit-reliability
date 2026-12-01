@@ -20,4 +20,8 @@ EXPOSE 8000
 # process, and a second worker would double them on an 887 MiB VM.
 # 0.0.0.0 is the container's own interface, which Caddy reaches over Compose's network.
 # The host side is published on 127.0.0.1 only (docker-compose.yml).
-CMD ["uvicorn", "transit_api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+# --root-path: Caddy serves the API at /api and strips that prefix (proxy/Caddyfile);
+# uvicorn adds it back, so /docs asks for /api/openapi.json. Straight to port 8000 on the
+# VM, the paths have no prefix: curl 127.0.0.1:8000/health.
+CMD ["uvicorn", "transit_api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", \
+     "--root-path", "/api"]

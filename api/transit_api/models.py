@@ -75,6 +75,17 @@ class RouteKinds(BaseModel):
     kinds: list[Reliability]
 
 
+class RouteIdKinds(BaseModel):
+    route_id: str
+    kinds: list[Reliability]
+
+
+class NetworkReliability(Window):
+    network: list[Reliability] = Field(description="every route together, by kind")
+    routes: list[RouteIdKinds] = Field(description="by route_id; names and colors come "
+                                                   "from /routes")
+
+
 class HourKinds(BaseModel):
     hour: int = Field(description="of the scheduled time, local; trips after midnight stay "
                                   "on their service date, under hours 0-3")

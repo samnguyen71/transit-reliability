@@ -1,0 +1,88 @@
+import { useEffect, useRef, useState } from "react";
+import type { DayType, NetworkReliability, Route, RouteDetail, StopDetail } from "./api";
+import { withWindow } from "./api";
+import Home from "./Home";
+import { go, href, useApi, useView } from "./hooks";
+import MapView from "./MapView";
+import RouteView from "./RouteView";
+import StopView from "./StopView";
+
+const DAY_TYPES: [DayType | null, string][] = [
+  [null, "All days"],
+  ["weekday", "Weekdays"],
+  ["weekend", "Weekends"],
+];
+
+function savedDayType(): DayType | null {
+  try {
+    const v = localStorage.getItem("dayType");
+    return v === "weekday" || v === "weekend" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export default function App() {
+  const view = useView();
+  const [dayType, setDayType] = useState<DayType | null>(savedDayType);
+  useEffect(() => {
+    try {
+      if (dayType) localStorage.setItem("dayType", dayType);
+      else localStorage.removeItem("dayType");
+    } catch {
+      // private window or blocked storage: the choice just isn't remembered
+    }
+  }, [dayType]);
+
+  const routes = useApi<Route[]>("/routes");
+  const net = useApi<NetworkReliability>(withWindow("/reliability/routes", dayType));
+
+  // The route on the map: the one being viewed, and still the same one after following a
+  // link from it to one of its stops. Home clears it.
+  const lastRoute = useRef<string | null>(null);
+  if (view.name === "route") lastRoute.current = view.id;
+  if (view.name === "home") lastRoute.current = null;
+  const mapRoute = lastRoute.current;
+  const detail = useApi<RouteDetail>(mapRoute ? `/routes/${encodeURIComponent(mapRoute)}` : null);
+  const stop = useApi<StopDetail>(view.name === "stop" ? `/stops/${encodeURIComponent(view.id)}` : null);
+
+  // A new view starts at the top of the panel.
+  const panel = useRef<HTMLElement>(null);
+  const key = view.name === "home" ? "home" : `${view.name}/${view.id}`;
+  useEffect(() => {
+    panel.current?.scrollTo({ top: 0 });
+  }, [key]);
+
+  return (
+    <div className="app">
+      <aside className="panel" ref={panel}>
+        <header className="top">
+          <a className="brand" href={href({ name: "home" })}>
+            DRT on time
+          </a>
+          <div className="segmented" role="group" aria-label="Days counted">
+            {DAY_TYPES.map(([value, label]) => (
+              <button key={label} aria-pressed={dayType === value} onClick={() => setDayType(value)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </header>
+        <main>
+          {view.name === "home" && <Home routes={routes} net={net} />}
+          {view.name === "route" && <RouteView key={view.id} id={view.id} detail={detail} dayType={dayType} />}
+          {view.name === "stop" && <StopView key={view.id} id={view.id} detail={stop} dayType={dayType} />}
+        </main>
+        <footer className="muted small">
+          Durham Region Transit's live feed, logged every 30 s and compared with the schedule.
+          Not affiliated with DRT. <a href="/api/docs">API</a>
+        </footer>
+      </aside>
+      <MapView
+        route={detail.data}
+        stop={view.name === "stop" ? stop.data : null}
+        onStopClick={(id) => go({ name: "stop", id })}
+      />
+    </div>
+  );
+}

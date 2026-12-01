@@ -1,0 +1,471 @@
+/* Colors: the dataviz reference palette's chrome, series blue and status steps. Dark mode
+   is its own set of steps, not a flip. The map's style stays light. */
+:root {
+  color-scheme: light;
+  --surface: #ffffff;
+  --plane: #f9f9f9;
+  --ink: #191919;
+  --ink-2: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.1);
+  --hover: rgba(11, 11, 11, 0.04);
+  --series: #257de0;
+  --track: #cce3fd;
+  --good: #0aac23;
+  --serious: #f18a59;
+  --critical: #dc3c3d;
+  --problem-bg: #fdeeee;
+  --note-bg: #fff6e0;
+  --focus: #257de0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--plane);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --surface: #191919;
+    --plane: #0b0b0b;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.1);
+    --hover: rgba(255, 255, 255, 0.05);
+    --series: #338ced;
+    --track: #0e3d7e;
+    --problem-bg: #3a1717;
+    --note-bg: #33290f;
+    --focus: #338ced;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #191919;
+  --plane: #0b0b0b;
+  --ink: #efefef;
+  --ink-2: #9c9c9c;
+  --grid: #303030;
+  --axis: #474747;
+  --border: rgba(255, 255, 255, 0.1);
+  --hover: rgba(255, 255, 255, 0.05);
+  --series: #338ced;
+  --track: #0e3d7e;
+  --problem-bg: #3a1717;
+  --note-bg: #33290f;
+  --focus: #338ced;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--plane);
+}
+a {
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+/* Layout: the panel beside the map; on a phone, the map above and the panel below. */
+.app {
+  display: grid;
+  grid-template-columns: minmax(320px, 400px) 1fr;
+  height: 100%;
+}
+.panel {
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+}
+.panel main {
+  flex: 1;
+}
+.map {
+  height: 100%;
+  min-height: 0;
+}
+@media (max-width: 720px) {
+  .app {
+    grid-template-columns: 1fr;
+    grid-template-rows: 42vh 1fr;
+  }
+  .map {
+    grid-row: 1;
+  }
+  .panel {
+    grid-row: 2;
+    border-right: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.brand {
+  font-weight: 650;
+  text-decoration: none;
+}
+.panel footer {
+  padding: 16px;
+}
+
+.section,
+.search {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+h2 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.25rem;
+  font-weight: 650;
+  margin-bottom: 8px;
+}
+.eyebrow {
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+.hero {
+  font-size: 48px;
+  font-weight: 650;
+  line-height: 1.1;
+}
+.muted {
+  color: var(--ink-2);
+}
+.small {
+  font-size: 0.85rem;
+}
+.section > p + p {
+  margin-top: 4px;
+}
+.back {
+  display: inline-block;
+  padding: 12px 16px 0;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.back:hover {
+  color: var(--ink);
+}
+.problem {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--problem-bg);
+}
+.note {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--note-bg);
+}
+
+/* Controls */
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+.segmented button {
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--ink-2);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.segmented button[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--ink);
+  font-weight: 600;
+}
+.search label {
+  display: block;
+  font-weight: 650;
+  margin-bottom: 6px;
+}
+.search input {
+  width: 100%;
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--axis);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.search .list {
+  margin-top: 8px;
+}
+
+/* Lists of routes, stops and departures */
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.row,
+.departure {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 6px;
+  margin: 0 -6px;
+  border-radius: 6px;
+  text-decoration: none;
+}
+a.row:hover {
+  background: var(--hover);
+}
+.row-main {
+  flex: 1;
+  min-width: 0;
+}
+.chip {
+  display: inline-block;
+  min-width: 40px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-weight: 650;
+  font-size: 0.85rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.chips a {
+  text-decoration: none;
+}
+
+/* A meter: thin bar, track a lighter step of the same blue, value in text ink. */
+.meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.meter-track {
+  width: 72px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--track);
+  overflow: hidden;
+}
+.meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--series);
+}
+.meter-value {
+  width: 3.2em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats {
+  display: grid;
+  gap: 12px;
+}
+.stat {
+  display: grid;
+}
+.stat-label {
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+.stat-value {
+  font-size: 1.5rem;
+  font-weight: 650;
+}
+
+.stops .dot {
+  width: 8px;
+  height: 8px;
+  margin: 0 2px;
+  border-radius: 50%;
+  border: 2px solid var(--axis);
+  flex: none;
+}
+.stops .timepoint .dot {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  border-color: var(--ink-2);
+}
+details summary {
+  cursor: pointer;
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+details[open] summary {
+  margin-bottom: 6px;
+}
+
+.departure .when {
+  display: grid;
+  justify-items: end;
+  text-align: right;
+}
+.departure .when strong {
+  font-variant-numeric: tabular-nums;
+}
+.departure.off .row-main,
+.departure.off .when strong {
+  text-decoration: line-through;
+  color: var(--ink-2);
+}
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.8rem;
+}
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.status-dot.good {
+  background: var(--good);
+}
+.status-dot.serious {
+  background: var(--serious);
+}
+.status-dot.critical {
+  background: var(--critical);
+}
+
+/* The hour chart */
+.chart {
+  margin: 0;
+}
+.chart figcaption {
+  font-size: 0.9rem;
+  margin-bottom: 6px;
+}
+.chart-plot {
+  position: relative;
+}
+.chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.chart .grid {
+  stroke: var(--grid);
+  stroke-width: 1;
+}
+.chart .axis {
+  stroke: var(--axis);
+  stroke-width: 1;
+}
+.chart .tick {
+  fill: var(--ink-2);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.chart .bar {
+  fill: var(--series);
+}
+.chart .bar.few {
+  opacity: 0.4;
+}
+.chart .bar.on {
+  opacity: 0.8;
+}
+.chart g:focus {
+  outline: none;
+}
+.chart g:focus-visible .bar {
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+.tooltip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 8px));
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.chart table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.chart th,
+.chart td {
+  text-align: right;
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--grid);
+}
+.chart th:first-child,
+.chart td:first-child {
+  text-align: left;
+}
+
+.maplibregl-popup-content {
+  font: inherit;
+  font-size: 0.85rem;
+  color: #191919;
+  padding: 6px 10px;
+}

@@ -4,9 +4,29 @@ from fastapi import APIRouter, HTTPException
 
 from transit_api import window
 from transit_api.deps import DuckDep, RollupsDep, StoreDep, TodayDep
-from transit_api.models import HourKinds, HourReliability, Reliability
+from transit_api.models import (
+    HourKinds,
+    HourReliability,
+    NetworkReliability,
+    Reliability,
+    RouteIdKinds,
+)
 
 router = APIRouter(prefix="/reliability", tags=["reliability"])
+
+
+@router.get("/routes")
+def by_route(snap: RollupsDep, w: window.WindowDep, store: StoreDep, cur: DuckDep,
+             today: TodayDep) -> NetworkReliability:
+    """On time, coverage and delay for every route, and for the whole network, by kind of
+    stop: the map's first screen in one request."""
+    fields, sel = window.resolve(w, store, snap, "by_route", today)
+    network = store.summarize(snap, cur, sel, (), {})
+    by_id = window.group(store.summarize(snap, cur, sel, ("route_id",), {}), "route_id")
+    return NetworkReliability(
+        **fields, network=[Reliability(**r) for r in network],
+        routes=[RouteIdKinds(route_id=r, kinds=[Reliability(**k) for k in kinds])
+                for r, kinds in by_id.items() if r is not None])
 
 
 @router.get("/hours")
