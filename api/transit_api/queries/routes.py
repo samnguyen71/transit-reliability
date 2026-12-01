@@ -90,6 +90,30 @@ def main_patterns(conn: psycopg.Connection, feed_id: int, route_id: str,
         """, {"feed": feed_id, "route": route_id, "day": day}).fetchall()
 
 
+def network_shapes(conn: psycopg.Connection, feed_id: int, today: date) -> list[dict]:
+    """Each route and direction's most used shape over the LOOKAHEAD_DAYS from today, so a
+    weekday-only route is drawn on a Sunday. Routes whose trips have no shape are left out.
+    Rows in route order."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        return cur.execute(f"""
+            WITH used AS (
+                SELECT t.route_id, t.direction_id, t.shape_id, count(*) AS trips
+                FROM generate_series(%(today)s::date, %(today)s::date + %(days)s - 1,
+                                     interval '1 day') AS d,
+                     gtfs.trips_on(%(feed)s, d::date) t
+                WHERE t.shape_id IS NOT NULL
+                GROUP BY t.route_id, t.direction_id, t.shape_id
+            ), main AS (
+                SELECT DISTINCT ON (route_id, direction_id) route_id, direction_id, shape_id
+                FROM used
+                ORDER BY route_id, direction_id, trips DESC, shape_id
+            )
+            SELECT {ROUTE_COLS}, m.direction_id, m.shape_id
+            FROM main m JOIN gtfs.routes r ON r.feed_id = %(feed)s AND r.route_id = m.route_id
+            ORDER BY {ROUTE_ORDER}, m.direction_id NULLS LAST
+        """, {"feed": feed_id, "today": today, "days": LOOKAHEAD_DAYS}).fetchall()
+
+
 def trip_stops(conn: psycopg.Connection, feed_id: int,
                trip_ids: list[str]) -> dict[str, list[dict]]:
     """Each trip's stops in order, as PatternStop dicts."""

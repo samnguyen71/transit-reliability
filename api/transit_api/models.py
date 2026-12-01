@@ -185,6 +185,18 @@ class RouteDirection(BaseModel):
                     "its trips have no shape")
 
 
+class DirectionShape(BaseModel):
+    direction_id: int | None
+    shape: list[tuple[float, float]] = Field(description="[lon, lat] pairs, simplified "
+                                                         "to within 10 m")
+
+
+class NetworkRoute(BaseModel):
+    route: Route
+    shapes: list[DirectionShape] = Field(description="each direction's most used path "
+                                                     "over the coming week")
+
+
 class RouteDetail(BaseModel):
     route: Route
     service_date: date | None = Field(

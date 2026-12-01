@@ -7,42 +7,42 @@ on time.
 
 ## Notable findings
 
-From 473,207 timed stop visits on 32 days, 19 October to 22 November 2026.
+From 587,794 timed stop visits on 39 days, 19 October to 29 November 2026.
 
 1. **Two buses in three are on time, but not in the afternoon rush.** Overall,
-   67.6% of visits were on time, 27.0% were more than 5 minutes late and 5.4%
+   67.8% of visits were on time, 26.7% were more than 5 minutes late and 5.5%
    left early. At 6 am, 86% are on time. That falls through the day to 45% at
-   5 pm, when more than half (52.5%) are over 5 minutes late. By 9 pm it's back
+   5 pm, when more than half (52.8%) are over 5 minutes late. By 9 pm it's back
    to 75%.
-2. **The trip late most often is route 917's 5:21 pm weekday run to Oshawa
-   Centre Terminal.** It reached the terminal more than 5 minutes late on all
-   20 weekdays its arrival was recorded: 25 minutes late typically, 50 at
-   worst. 180 of its 182 timed departures along the way were late too. At
-   least 15 trips were late on every weekday they were recorded. 14 of them
-   start between 2 pm and 6:15 pm.
-3. **Routes 407 and 920 are the least reliable, and both serve North Campus.**
-   They were on time 54% of the time, against 67.6% for the whole network, and
-   more than 5 minutes late 42% of the time. 6 of the 15 trips late most often
-   are on these two routes.
+2. **The worst trip is route 917's 5:21 pm weekday run to Oshawa Centre
+   Terminal.** 218 of its 221 timed departures were more than 5 minutes late,
+   and it reached the terminal late on all 23 weekdays its arrival was
+   recorded: 23 minutes late typically, 50 at worst. Route 920's 3:50 pm run
+   to North Campus arrives later still, 26 minutes typically. All 15 trips
+   latest at their last stop were late there on every weekday they were
+   recorded, and 14 of them start between 2 pm and 6:15 pm.
+3. **Routes 920 and 407 are the least reliable, and both serve North Campus.**
+   They were on time 54.5% of the time, against 67.8% for the whole network,
+   and more than 5 minutes late 41% of the time. Route 920's 12:30, 3:50 and
+   5:20 pm weekday runs reached North Campus late on every day recorded.
 
 How these were measured:
 - **On time** means leaving a timepoint between 1 minute early and 5 minutes
   late, or reaching the last stop no more than 5 minutes late. The rule is in
   [pipeline/OBSERVED_TIMES.md](pipeline/OBSERVED_TIMES.md).
-- **Coverage:** about 94% of scheduled timed visits were observed.
-- **Left out:** 15–17 November, when DRT's feed was down, and 1.5% of visits
-  on trips starting after midnight, which are matched to the wrong night until a
-  fix lands.
-- **Timetable:** all of it is DRT's October 2026 timetable, which ends
-  29 November.
+- **Coverage:** 93.5% of scheduled timed visits were observed; the lowest day
+  kept is 13 November, at 80%.
+- **Left out:** 15–17 November, when DRT's feed was down.
+- **Timetable:** the whole of DRT's October 2026 timetable, which ran from
+  19 October to 29 November.
 
 To regenerate the numbers, run this from `pipeline/` with the VM's data copied
-into `data/`:
+into `data/` (on Windows PowerShell, put it on one line without the `\`):
 
 ```bash
-python findings.py ../data ../data/raw/static_gtfs/<date>/<newest>.zip \
-    --from 2026-10-19 --to 2026-11-22 \
-    --exclude 2026-11-15,2026-11-16,2026-11-17 --min-days 15
+python findings.py ../data ../data/raw/static_gtfs/latest/20261123T204002Z.zip \
+    --from 2026-10-19 --to 2026-11-29 \
+    --exclude 2026-11-15,2026-11-16,2026-11-17 --min-days 15 --max-abs-delay 0
 ```
 
 | Folder | What's in it |
