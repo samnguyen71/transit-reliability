@@ -143,3 +143,29 @@ def test_marks_timepoints(static_dsn):
         sql = f"SELECT {marks_timepoints('%s')}"
         assert conn.execute(sql, [feeds["current"]]).fetchone()[0] is True
         assert conn.execute(sql, [feeds["old"]]).fetchone()[0] is False  # no stop_times
+
+
+def test_network_shapes(api):
+    r = api.get("/routes/shapes")
+    assert r.status_code == 200
+    assert r.headers["cache-control"] == "public, max-age=3600"
+    # Only route 10's trips have shapes. Direction 0's main shape is S0 (the short turn
+    # on S0b is rarer); its three points lie on a line, so only the ends are kept.
+    (route,) = r.json()
+    assert route["route"]["route_id"] == "10"
+    assert [(s["direction_id"], s["shape"]) for s in route["shapes"]] == [
+        (0, [[-78.9, 43.9], [-78.92, 43.92]]),
+        (1, [[-78.92, 43.92], [-78.9, 43.9]]),
+    ]
+    assert api.get("/routes/shapes").json() == r.json()  # from the cache
+
+
+def test_simplify_keeps_corners_and_ends():
+    from transit_api.geometry import simplify
+
+    # An L: 1 km east, then 1 km north, with points every 100 m and 3 m of wobble.
+    east = [(-78.9 + i * 0.00125, 43.9 + (0.00003 if i % 2 else 0)) for i in range(11)]
+    north = [(east[-1][0], 43.9 + i * 0.0009) for i in range(1, 11)]
+    out = simplify(east + north, 10)
+    assert out == [(-78.9, 43.9), (-78.8875, 43.9), (-78.8875, 43.909)]
+    assert simplify([(-78.9, 43.9)], 10) == [(-78.9, 43.9)]

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import type { DayType, NetworkReliability, Route, RouteDetail, StopDetail } from "./api";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { DayType, NetworkReliability, NetworkRoute, Route, RouteDetail, StopDetail } from "./api";
 import { withWindow } from "./api";
 import Home from "./Home";
+import { combined } from "./format";
 import { go, href, useApi, useView } from "./hooks";
-import MapView from "./MapView";
+import MapView, { type NetworkLayer } from "./MapView";
 import RouteView from "./RouteView";
 import StopView from "./StopView";
 
@@ -36,6 +37,15 @@ export default function App() {
 
   const routes = useApi<Route[]>("/routes");
   const net = useApi<NetworkReliability>(withWindow("/reliability/routes", dayType));
+  const shapes = useApi<NetworkRoute[]>("/routes/shapes");
+  const network = useMemo<NetworkLayer | null>(() => {
+    if (!shapes.data || !net.data) return null;
+    return {
+      routes: shapes.data,
+      rates: new Map(net.data.routes.map((r) => [r.route_id, combined(r.kinds).rate])),
+      networkRate: combined(net.data.network).rate,
+    };
+  }, [shapes.data, net.data]);
 
   // The route on the map: the one being viewed, and still the same one after following a
   // link from it to one of its stops. Home clears it.
@@ -79,6 +89,8 @@ export default function App() {
         </footer>
       </aside>
       <MapView
+        network={view.name === "home" ? network : null}
+        onRouteClick={(id) => go({ name: "route", id })}
         route={detail.data}
         stop={view.name === "stop" ? stop.data : null}
         onStopClick={(id) => go({ name: "stop", id })}

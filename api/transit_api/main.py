@@ -54,6 +54,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="Transit reliability", lifespan=lifespan)
     app.state.settings = settings
+    app.state.network_shapes = {}  # routers/routes.network_shapes
     app.include_router(routes.router)
     app.include_router(stops.router)
     app.include_router(reliability.router)

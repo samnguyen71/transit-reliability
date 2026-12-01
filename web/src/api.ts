@@ -158,3 +158,8 @@ export function withWindow(path: string, dayType: DayType | null): string {
   if (!dayType) return path;
   return path + (path.includes("?") ? "&" : "?") + "day_type=" + dayType;
 }
+
+export interface NetworkRoute {
+  route: Route;
+  shapes: { direction_id: number | null; shape: [number, number][] }[];
+}

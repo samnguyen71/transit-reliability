@@ -2,12 +2,15 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from transit_api import window
 from transit_api.deps import DbDep, DuckDep, FeedDep, RollupsDep, StoreDep, TodayDep
+from transit_api.geometry import simplify
 from transit_api.models import (
     DirectionReliability,
+    DirectionShape,
+    NetworkRoute,
     Reliability,
     Route,
     RouteDetail,
@@ -23,6 +26,33 @@ router = APIRouter(prefix="/routes", tags=["routes"])
 def list_routes(conn: DbDep, feed_id: FeedDep) -> list[Route]:
     """Every route in the static feed covering today, numbered routes first."""
     return [Route(**r) for r in q.list_routes(conn, feed_id)]
+
+
+SHAPE_TOLERANCE_M = 10  # invisible at the zoom the whole region fits in
+
+
+# Declared before /{route_id}, or "shapes" would be taken for a route_id.
+@router.get("/shapes")
+def network_shapes(request: Request, response: Response, conn: DbDep, feed_id: FeedDep,
+                   today: TodayDep) -> list[NetworkRoute]:
+    """Every route's path in each direction, simplified, for drawing the whole network:
+    about 50 routes in one request. Cached for the feed and day; browsers may keep it
+    an hour."""
+    cache: dict = request.app.state.network_shapes
+    key = (feed_id, today)
+    if key not in cache:
+        rows = q.network_shapes(conn, feed_id, today)
+        paths = q.shapes(conn, feed_id, sorted({r["shape_id"] for r in rows}))
+        thin = {s: simplify(p, SHAPE_TOLERANCE_M) for s, p in paths.items()}
+        by_route: dict[str, NetworkRoute] = {}
+        for r in rows:
+            direction, shape_id = r.pop("direction_id"), r.pop("shape_id")
+            entry = by_route.setdefault(r["route_id"], NetworkRoute(route=Route(**r), shapes=[]))
+            entry.shapes.append(DirectionShape(direction_id=direction, shape=thin[shape_id]))
+        cache.clear()  # only today's is asked for
+        cache[key] = list(by_route.values())
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return cache[key]
 
 
 @router.get("/{route_id}")
