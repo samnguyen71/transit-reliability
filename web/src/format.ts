@@ -14,8 +14,12 @@ export function kind(kinds: Reliability[], k: Reliability["kind"]): Reliability 
   return kinds.find((r) => r.kind === k);
 }
 
+/** 67%. Under 1% (but not 0), one decimal: 15 November's 0.36% coverage reads "0.4%",
+ * not "0%", which would say nothing was observed. */
 export function pct(rate: number | null | undefined, digits = 0): string {
-  return rate == null ? "–" : `${(rate * 100).toFixed(digits)}%`;
+  if (rate == null) return "–";
+  const p = rate * 100;
+  return `${p.toFixed(digits === 0 && p !== 0 && Math.abs(p) < 0.95 ? 1 : digits)}%`;
 }
 
 /** +4 min, −1 min, on schedule. Delays are in seconds. */
