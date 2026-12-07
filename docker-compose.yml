@@ -31,6 +31,9 @@ services:
       - pgdata:/var/lib/postgresql/data  # survives `docker compose down` and rebuilds
 
   api:
+    # CI builds and pushes this on main; the VM pulls it (api/README.md, "Deploy").
+    # IMAGE_TAG=<commit> goes back to an earlier one. --build builds it here instead.
+    image: ghcr.io/samnguyen71/transit-reliability/api:${IMAGE_TAG:-latest}
     build: ./api
     restart: unless-stopped
     depends_on: [db]  # not waited for: the API answers 503 until the database is up
@@ -57,7 +60,9 @@ services:
         max-file: "3"
 
   proxy:
-    build: ./web  # Caddy, with the map's built files in /srv
+    # Caddy, with the map's built files in /srv. Pulled, like the API's image.
+    image: ghcr.io/samnguyen71/transit-reliability/web:${IMAGE_TAG:-latest}
+    build: ./web
     restart: unless-stopped
     depends_on: [api]
     environment:

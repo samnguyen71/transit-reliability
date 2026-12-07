@@ -5,6 +5,15 @@ project collects Durham Region Transit's live GTFS-realtime feeds, measures
 actual delays against the schedule, and plans trips by their odds of arriving
 on time.
 
+**[See the live map](https://drt-reliability.northcentralus.cloudapp.azure.com)** ·
+[API docs](https://drt-reliability.northcentralus.cloudapp.azure.com/api/docs)
+
+[![The map: every route colored by how its on-time rate compares with the network's, beside the network's on time by hour and a list of routes](docs/network-map.png)](https://drt-reliability.northcentralus.cloudapp.azure.com)
+
+**Live now:** on time for the network, every route and every stop, by hour and
+day type, with live departures. **Next (Phase 3):** the trip planner, which
+will pick trips by their odds of arriving on time.
+
 ## Notable findings
 
 From 587,794 timed stop visits on 39 days, 19 October to 29 November 2026.
@@ -45,11 +54,44 @@ python findings.py ../data ../data/raw/static_gtfs/latest/20261123T204002Z.zip \
     --exclude 2026-11-15,2026-11-16,2026-11-17 --min-days 15 --max-abs-delay 0
 ```
 
+## How it works
+
+```mermaid
+flowchart LR
+    drt["DRT's live feeds<br>and timetable"] -->|every 30 s| logger["Logger<br>(Python)"]
+    logger --> raw[("Snapshots")]
+    raw -->|nightly| pipeline["Pipeline<br>(Python, DuckDB)"]
+    raw -->|timetable, nightly| pg[("Postgres")]
+    pg --> pipeline
+    pipeline --> rollups[("Rollups<br>(Parquet)")]
+    rollups --> api["API<br>(FastAPI)"]
+    pg --> api
+    raw -->|live departures| api
+    api --> caddy["Caddy"]
+    page["Map<br>(React, MapLibre)"] --> caddy
+    caddy --> you(("You"))
+```
+
+1. **Log.** DRT's live feeds only cover the buses running now, so the
+   logger saves a copy every 30 seconds.
+2. **Measure.** Each night the pipeline works out when each bus really left each
+   stop, compares it with the timetable, and adds up the results by route, stop
+   and hour.
+3. **Show.** The API reads those totals, and the map shows them.
+
+All of it runs on one 1 GB Azure VM. GitHub Actions tests every push and
+builds the images the VM runs.
+
 | Folder | What's in it |
 | --- | --- |
 | [`logger/`](logger/README.md) | Polls the live feeds every 30 s and archives every snapshot. Running now. |
-| `pipeline/` | Phase 1: turns snapshots into a delay for every stop visit |
-| [`api/`](api/README.md), [`web/`](web/README.md) | Phase 2: the FastAPI backend and React map |
+| [`pipeline/`](pipeline/OBSERVED_TIMES.md) | Phase 1: turns snapshots into a delay for every stop visit |
+| [`api/`](api/README.md), [`web/`](web/README.md), `proxy/` | Phase 2: the FastAPI backend, the React map, and Caddy in front of both |
 | `data/` | The collected data, on the VM only (not in git) |
 
 Start with [logger/README.md](logger/README.md).
+
+Contains public sector information made available under The Regional
+Municipality of Durham's
+[Open Data Licence](https://durham.ca/en/regional-government/open-data.aspx).
+This project isn't affiliated with Durham Region Transit.

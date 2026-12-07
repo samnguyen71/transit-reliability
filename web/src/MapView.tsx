@@ -150,13 +150,15 @@ export default function MapView({ network, route, stop, onStopClick, onRouteClic
       m.addSource("route-stops", { type: "geojson", data: empty });
       m.addSource("selected", { type: "geojson", data: empty });
       m.addSource("network", { type: "geojson", data: empty });
+      // Lines go under the basemap's labels, so a route never strikes out a town's name.
+      const labels = m.getStyle().layers.find((l) => l.type === "symbol")?.id;
       m.addLayer({
         id: "network-casing",
         type: "line",
         source: "network",
         layout: { "line-join": "round", "line-cap": "round", "line-sort-key": ["get", "sort"] },
         paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 3.5, 14, 8] },
-      });
+      }, labels);
       m.addLayer({
         id: "network-line",
         type: "line",
@@ -166,7 +168,7 @@ export default function MapView({ network, route, stop, onStopClick, onRouteClic
           "line-color": ["get", "color"],
           "line-width": ["interpolate", ["linear"], ["zoom"], 9, 2, 14, 5],
         },
-      });
+      }, labels);
       // A white casing under the line keeps it readable over roads of any color.
       m.addLayer({
         id: "route-casing",
@@ -174,14 +176,14 @@ export default function MapView({ network, route, stop, onStopClick, onRouteClic
         source: "route-lines",
         layout: { "line-join": "round", "line-cap": "round" },
         paint: { "line-color": "#ffffff", "line-width": 7 },
-      });
+      }, labels);
       m.addLayer({
         id: "route-line",
         type: "line",
         source: "route-lines",
         layout: { "line-join": "round", "line-cap": "round" },
         paint: { "line-color": ["get", "color"], "line-width": 4 },
-      });
+      }, labels);
       // Timepoints (where on time is scored) larger than the other stops.
       m.addLayer({
         id: "route-stops",

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import About from "./About";
 import type { DayType, NetworkReliability, NetworkRoute, Route, RouteDetail, StopDetail } from "./api";
 import { withWindow } from "./api";
 import Home from "./Home";
@@ -7,6 +8,9 @@ import { go, href, useApi, useView } from "./hooks";
 import MapView, { type NetworkLayer } from "./MapView";
 import RouteView from "./RouteView";
 import StopView from "./StopView";
+
+const REPO = "https://github.com/samnguyen71/transit-reliability";
+const LICENCE = "https://durham.ca/en/regional-government/open-data.aspx";
 
 const DAY_TYPES: [DayType | null, string][] = [
   [null, "All days"],
@@ -48,17 +52,18 @@ export default function App() {
   }, [shapes.data, net.data]);
 
   // The route on the map: the one being viewed, and still the same one after following a
-  // link from it to one of its stops. Home clears it.
+  // link from it to one of its stops. Home and the method page clear it.
   const lastRoute = useRef<string | null>(null);
   if (view.name === "route") lastRoute.current = view.id;
-  if (view.name === "home") lastRoute.current = null;
+  const overview = view.name === "home" || view.name === "about"; // the map shows the network
+  if (overview) lastRoute.current = null;
   const mapRoute = lastRoute.current;
   const detail = useApi<RouteDetail>(mapRoute ? `/routes/${encodeURIComponent(mapRoute)}` : null);
   const stop = useApi<StopDetail>(view.name === "stop" ? `/stops/${encodeURIComponent(view.id)}` : null);
 
   // A new view starts at the top of the panel.
   const panel = useRef<HTMLElement>(null);
-  const key = view.name === "home" ? "home" : `${view.name}/${view.id}`;
+  const key = href(view);
   useEffect(() => {
     panel.current?.scrollTo({ top: 0 });
   }, [key]);
@@ -79,17 +84,28 @@ export default function App() {
           </div>
         </header>
         <main>
-          {view.name === "home" && <Home routes={routes} net={net} />}
+          {view.name === "home" && <Home routes={routes} net={net} dayType={dayType} />}
+          {view.name === "about" && <About />}
           {view.name === "route" && <RouteView key={view.id} id={view.id} detail={detail} dayType={dayType} />}
           {view.name === "stop" && <StopView key={view.id} id={view.id} detail={stop} dayType={dayType} />}
         </main>
         <footer className="muted small">
-          Durham Region Transit's live feed, logged every 30 s and compared with the schedule.
-          Not affiliated with DRT. <a href="/api/docs">API</a>
+          <p>
+            Durham Region Transit's live feed, logged every 30 s and compared with the schedule.
+            Not affiliated with DRT.
+          </p>
+          <p>
+            Contains public sector information made available under The Regional Municipality of
+            Durham's <a href={LICENCE}>Open Data Licence</a>.
+          </p>
+          <p>
+            <a href={href({ name: "about" })}>How it's measured</a> · <a href={REPO}>Code</a> ·{" "}
+            <a href="/api/docs">API</a>
+          </p>
         </footer>
       </aside>
       <MapView
-        network={view.name === "home" ? network : null}
+        network={overview ? network : null}
         onRouteClick={(id) => go({ name: "route", id })}
         route={detail.data}
         stop={view.name === "stop" ? stop.data : null}
