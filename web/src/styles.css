@@ -138,6 +138,13 @@ p {
 .panel footer {
   padding: 16px;
 }
+.panel footer p + p,
+.section.prose p + p {
+  margin-top: 8px;
+}
+.prose h2 {
+  margin-bottom: 4px;
+}
 
 .section,
 .search {

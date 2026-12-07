@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
-import type { NetworkReliability, Route, StopSearch } from "./api";
-import { combined, routeName } from "./format";
+import type { DayType, HourReliability, NetworkReliability, Route, StopSearch } from "./api";
+import { withWindow } from "./api";
+import { combined, pct, routeName } from "./format";
+import HourChart from "./HourChart";
 import { href, useApi, useDebounced, type Loaded } from "./hooks";
 import { Meter, Problem, RouteChip, Section, WindowNote } from "./parts";
 
@@ -42,7 +44,16 @@ function Search() {
 
 type Sort = "number" | "worst";
 
-export default function Home({ routes, net }: { routes: Loaded<Route[]>; net: Loaded<NetworkReliability> }) {
+export default function Home({
+  routes,
+  net,
+  dayType,
+}: {
+  routes: Loaded<Route[]>;
+  net: Loaded<NetworkReliability>;
+  dayType: DayType | null;
+}) {
+  const hours = useApi<HourReliability>(withWindow("/reliability/hours", dayType));
   const [sort, setSort] = useState<Sort>("number");
   const rates = useMemo(
     () => new Map((net.data?.routes ?? []).map((r) => [r.route_id, combined(r.kinds)])),
@@ -63,15 +74,21 @@ export default function Home({ routes, net }: { routes: Loaded<Route[]>; net: Lo
     <>
       <section className="section">
         <p className="eyebrow">Buses on time</p>
-        <p className="hero">{total?.rate != null ? `${Math.round(total.rate * 100)}%` : "–"}</p>
+        <p className="hero">{pct(total?.rate)}</p>
         <p className="small">
-          of timed departures and last-stop arrivals, from 1 minute early to 5 minutes late.
+          of timed departures and last-stop arrivals, from 1 minute early to 5 minutes late.{" "}
+          <a href={href({ name: "about" })}>How it's measured</a>
         </p>
         {net.data && <WindowNote w={net.data} />}
         <Problem error={net.error} what="reliability" />
       </section>
 
       <Search />
+
+      <Section title="Through the day">
+        <Problem error={hours.error} what="on time by hour" />
+        {hours.data && <HourChart data={hours.data} />}
+      </Section>
 
       <Section
         title="Routes"

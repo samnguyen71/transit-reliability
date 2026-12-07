@@ -1,10 +1,7 @@
 import { useState } from "react";
 import type { HourReliability } from "./api";
-import { combined, count, hourLabel, pct } from "./format";
+import { combined, count, hourLabel, pct, serviceOrder } from "./format";
 
-// Hours of the service day in order: from 4 am, with the trips after midnight (hours 0-3,
-// which stay on their service date) at the end.
-const serviceOrder = (h: number) => (h < 4 ? h + 24 : h);
 const FEW = 30; // fewer observed visits than this: drawn faded, and the tooltip says so
 
 const W = 340;

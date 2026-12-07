@@ -1,0 +1,10 @@
+# Every 5 minutes, off the hour so it isn't in step with the 00:30 UTC nightly job.
+
+[Unit]
+Description=Check the public site
+
+[Timer]
+OnCalendar=*:2/5
+
+[Install]
+WantedBy=timers.target

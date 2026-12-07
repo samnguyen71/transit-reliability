@@ -51,13 +51,14 @@ Once, on the VM:
    to HTTPS. Without `SITE_ADDRESS` the site is plain HTTP on port 80. If `docker compose
    ps proxy` says `Restarting`, `docker compose logs --tail 20 proxy` says why: "does not
    qualify for certificate" means the name in `.env` is incomplete.
-3. **Start it.** `POSTGRES_PASSWORD` in `.env` must be URL-safe, as for the nightly job.
+3. **Make the images public.** CI's first push to `main` creates them, private. On
+   GitHub: your profile → Packages → `transit-reliability/api` → Package settings →
+   Change visibility → Public, then the same for `transit-reliability/web`. Otherwise
+   the VM's pull says "denied" or "unauthorized".
+4. **Start it.** `POSTGRES_PASSWORD` in `.env` must be URL-safe, as for the nightly job.
+   Then deploy (below).
 
-       git pull
-       docker compose up -d --build api proxy
-       docker compose logs -f api proxy        # Ctrl+C stops watching
-
-4. **Check it.** On the VM, straight to uvicorn (no `/api` there):
+5. **Check it.** On the VM, straight to uvicorn (no `/api` there):
 
        curl -s 127.0.0.1:8000/health
 
@@ -69,9 +70,56 @@ Once, on the VM:
    `/health` says what works: `database`, the newest rollup date, and whether the live
    feed is `ok`. The second command must time out: port 8000 is closed from outside.
 
-After a `git pull` that changes `api/`, rebuild it: `docker compose up -d --build api`.
-After one that changes `web/`, rebuild Caddy's image: `docker compose up -d --build proxy`.
-After changing `proxy/Caddyfile` or `SITE_ADDRESS`: `docker compose up -d --force-recreate proxy`.
+## Deploy
+
+Every push to `main` that passes CI builds the API's and the map's images and pushes them
+to GitHub's registry (the `publish` job in `.github/workflows/ci.yml`). When it's green, on
+the VM:
+
+```bash
+cd ~/transit-reliability && git pull
+docker compose pull api proxy
+docker compose up -d --no-build api proxy
+docker image prune -f                      # delete the images they replaced
+```
+
+`--no-build` makes a missing image an error. Without it, Compose builds the image on the
+VM, which is slow in 887 MiB.
+
+**Go back to an earlier version:** each image is also tagged with its commit's full hash
+(`git log origin/main`; only the last commit of each push has one).
+
+```bash
+export IMAGE_TAG=0123...                   # the whole hash
+docker compose pull api proxy && docker compose up -d --no-build api proxy
+unset IMAGE_TAG
+```
+
+The next deploy goes back to the latest.
+
+After changing `proxy/Caddyfile` or `SITE_ADDRESS`, add `--force-recreate` to the `up`.
+
+## Get an email if it's down
+
+`proxy/site_check.sh` loads the map and `/api/health` through the public address every
+5 minutes, and tells [Healthchecks](https://healthchecks.io) how it went. If the VM itself
+is down, the pings stop, which alerts too.
+
+1. Add a check on Healthchecks: Period 5 minutes, Grace 10 minutes. Put its ping URL in
+   `.env` as `HC_SITE=...`.
+2. Install the timer on the VM:
+
+       sudo cp proxy/systemd/transit-site-check.* /etc/systemd/system/
+       sudo systemctl daemon-reload
+       sudo systemctl enable --now transit-site-check.timer
+
+3. Test it. The first command should say the site is up; the second should send the email
+   (it takes about 5 seconds), and the timer's next run clears it.
+
+       bash proxy/site_check.sh
+       TRIES=1 bash proxy/site_check.sh http://127.0.0.1:9
+
+Its log: `journalctl -u transit-site-check -n 20 --no-pager`.
 
 Memory: `docker stats --no-stream`. The API uses about 105 MiB and is capped at 300 MB
 (`mem_limit`); past the cap Docker kills it and `restart: unless-stopped` starts it again.

@@ -1,0 +1,14 @@
+# Checks the public site (proxy/site_check.sh). Started by transit-site-check.timer.
+# Install: see api/README.md, "Get an email if it's down". Paths assume the repo is at
+# /home/azureuser/transit-reliability.
+
+[Unit]
+Description=Transit reliability: is the public site up?
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=azureuser
+ExecStart=/bin/bash /home/azureuser/transit-reliability/proxy/site_check.sh
+TimeoutStartSec=4min

@@ -57,6 +57,12 @@ export function hourLabel(h: number): string {
   return `${h12} ${h < 12 ? "am" : "pm"}`;
 }
 
+/** Hours in the order of a service day: from 4 am, with the trips after midnight (hours
+ * 0-3, which stay on their service date) at the end. */
+export function serviceOrder(h: number): number {
+  return h < 4 ? h + 24 : h;
+}
+
 /** "917 Pickering–Oshawa"; DRT's long names are mostly "Route 917", which already says it. */
 export function routeName(r: Route): string {
   if (r.long_name && r.short_name && r.long_name.includes(r.short_name)) return r.long_name;
@@ -84,18 +90,21 @@ export function inkOn(hex: string): string {
  * percentage points. Blue better, red worse, gray within 5 points; each arm validated
  * (dataviz ordinal checks) against the light basemap. Lines carry a white casing. */
 export const BANDS = [
-  { min: 0.1, color: "#1757ac", label: "10+ points better" },
-  { min: 0.05, color: "#519ced", label: "5–10 better" },
-  { min: -0.05, color: "#9c9c9c", label: "Within 5 points" },
-  { min: -0.1, color: "#ec6a6b", label: "5–10 worse" },
-  { min: -Infinity, color: "#b0282a", label: "10+ points worse" },
+  { color: "#1757ac", label: "10+ points better" },
+  { color: "#519ced", label: "5–10 better" },
+  { color: "#9c9c9c", label: "Within 5 points" },
+  { color: "#ec6a6b", label: "5–10 worse" },
+  { color: "#b0282a", label: "10+ points worse" },
 ] as const;
 export const NO_DATA_COLOR = "#c8c8c8";
 
 export function band(rate: number | null, network: number | null) {
   if (rate == null || network == null) return null;
-  const diff = Math.round((rate - network) * 1000) / 1000; // 0.05 exactly is "within"
-  return BANDS.find((b) => diff > b.min || b.min === -Infinity) ?? null;
+  // Rounded, so floating point can't tip a difference of exactly 5 (within) or 10 (10+).
+  const diff = Math.round((rate - network) * 1000);
+  const size = Math.abs(diff);
+  const steps = size >= 100 ? 2 : size > 50 ? 1 : 0;
+  return BANDS[diff > 0 ? 2 - steps : 2 + steps];
 }
 
 /** +3 pts, −12 pts */

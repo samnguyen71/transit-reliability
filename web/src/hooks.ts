@@ -50,17 +50,21 @@ export function useApi<T>(path: string | null, refreshMs?: number): Loaded<T> {
 
 export type View =
   | { name: "home" }
+  | { name: "about" }
   | { name: "route"; id: string }
   | { name: "stop"; id: string };
 
-function parse(hash: string): View {
+export function parse(hash: string): View {
+  if (hash === "#/about") return { name: "about" };
   const m = /^#\/(route|stop)\/(.+)$/.exec(hash);
   if (!m) return { name: "home" };
   return { name: m[1] as "route" | "stop", id: decodeURIComponent(m[2]) };
 }
 
 export function href(view: View): string {
-  return view.name === "home" ? "#/" : `#/${view.name}/${encodeURIComponent(view.id)}`;
+  if (view.name === "home") return "#/";
+  if (view.name === "about") return "#/about";
+  return `#/${view.name}/${encodeURIComponent(view.id)}`;
 }
 
 /** The view in the URL's hash (#/route/917, #/stop/2134), so a view can be shared and the
