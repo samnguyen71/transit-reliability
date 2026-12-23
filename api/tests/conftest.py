@@ -26,13 +26,15 @@ ROUTES = [  # route_id, short, long, color (char(6): blank pads, NULL stays NULL
     ("2", "2", "No trips", None),
     ("N1", "N1", "Night", None),
 ]
-STOPS = [  # stop_id, name, code
-    ("1", "Garden Northbound @ Bassett", "1001"),
-    ("2", "Simcoe Southbound @ King", "1002"),
-    ("3", "King Westbound @ Simcoe", "1003"),
-    ("4", "Oshawa Centre Terminal", "1004"),
-    ("5", "Bassett Eastbound @ Garden", "1005"),
-    ("6", "Gardenia Court", "1006"),
+# stop_id, name, code, lat, lon. About 1.1 km apart (0.01 degrees of latitude), too far to
+# walk between for /plan, except Gardenia Court, 100 m north of the terminal.
+STOPS = [
+    ("1", "Garden Northbound @ Bassett", "1001", 43.88, -78.9),
+    ("2", "Simcoe Southbound @ King", "1002", 43.89, -78.9),
+    ("3", "King Westbound @ Simcoe", "1003", 43.9, -78.9),
+    ("4", "Oshawa Centre Terminal", "1004", 43.91, -78.9),
+    ("5", "Bassett Eastbound @ Garden", "1005", 43.92, -78.9),
+    ("6", "Gardenia Court", "1006", 43.9109, -78.9),
 ]
 H = 3600
 TRIPS = [  # trip_id, route, service, direction, headsign, shape, [(stop, dep_secs, tp)]
@@ -102,8 +104,8 @@ def load(conn: psycopg.Connection) -> None:
         cur.executemany("INSERT INTO gtfs.routes (feed_id, route_id, route_short_name, "
                         "route_long_name, route_type, route_color) VALUES (%s, %s, %s, %s, 3, %s)",
                         [(f, *r) for r in ROUTES])
-        cur.executemany("INSERT INTO gtfs.stops (feed_id, stop_id, stop_name, stop_lat, stop_lon, "
-                        "stop_code) VALUES (%s, %s, %s, 43.9, -78.9, %s)",
+        cur.executemany("INSERT INTO gtfs.stops (feed_id, stop_id, stop_name, stop_code, "
+                        "stop_lat, stop_lon) VALUES (%s, %s, %s, %s, %s, %s)",
                         [(f, *s) for s in STOPS])
         cur.executemany("INSERT INTO gtfs.calendar_dates VALUES (%s, %s, %s, %s)",
                         [(f, *c) for c in CALENDAR_DATES])

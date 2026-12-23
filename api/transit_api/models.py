@@ -1,7 +1,7 @@
 """Response models. Every endpoint returns one of these, so /docs shows the real shape."""
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, Field
 
@@ -248,3 +248,71 @@ class StopDepartures(BaseModel):
     departures: list[Departure] = Field(
         description="by predicted time, else scheduled, from a minute ago to horizon_min "
                     "ahead. Not departures at a trip's last stop.")
+
+
+class StopRef(BaseModel):
+    stop_id: str
+    stop_name: str | None
+    stop_code: str | None = Field(description="the number on the stop's sign")
+
+
+class RideLeg(BaseModel):
+    kind: Literal["ride"] = "ride"
+    route: Route
+    trip_id: str
+    headsign: str | None
+    from_stop: StopRef
+    departs: AwareDatetime = Field(description="scheduled")
+    to_stop: StopRef
+    arrives: AwareDatetime = Field(description="scheduled")
+
+
+class WalkLeg(BaseModel):
+    kind: Literal["walk"] = "walk"
+    from_stop: StopRef
+    to_stop: StopRef
+    seconds: int = Field(description="straight-line distance at 1 m/s (about 1.3 m/s on the "
+                                     "streets); at most 400 m")
+
+
+class PlanOdds(BaseModel):
+    """The option replayed on every past day its buses ran, against the times observed
+    that day (api/transit_api/odds.py): a count, not a model."""
+    made_it: int = Field(description="days it got there by arrive_by")
+    days: int = Field(description="days with a known outcome")
+    rate: float | None = Field(description="made_it / days")
+    late: int = Field(description="caught every bus, got there after arrive_by")
+    left_early: int = Field(description="the first bus had left before you got to the stop "
+                                        "2 minutes ahead of its scheduled time")
+    missed_change: int = Field(description="the next bus had left before you got to it")
+    not_run: int = Field(description="a bus was cancelled, or skipped a stop you needed")
+    unknown: int = Field(description="days left out: a time the replay needs wasn't observed")
+
+
+class PlanOption(BaseModel):
+    departs: AwareDatetime = Field(description="when to leave from_stop: the first bus, or "
+                                               "setting off to walk to it")
+    arrives: AwareDatetime = Field(description="at to_stop, on schedule")
+    changes: int
+    legs: list[Annotated[RideLeg | WalkLeg, Field(discriminator="kind")]]
+    odds: PlanOdds | None = Field(description="null for an option that's only a walk")
+
+
+class PlanHistory(BaseModel):
+    first_date: date | None = Field(description="the oldest service date replayed")
+    last_date: date | None
+    excluded: list[ExcludedDay] = Field(description="earlier dates left out because the "
+                                                    "feed covered too little of the day")
+
+
+class Plan(BaseModel):
+    service_date: date
+    arrive_by: AwareDatetime
+    from_stop: Stop
+    to_stop: Stop
+    options: list[PlanOption] = Field(
+        description="the latest-leaving first; each next one leaves earlier and arrives at "
+                    "least a minute earlier. They stop at the first one that made it on at "
+                    "least 90% of 5 or more days, or at max_options. Empty if nothing gets "
+                    "there by arrive_by within 4 hours.")
+    history: PlanHistory
