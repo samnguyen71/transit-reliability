@@ -6,6 +6,7 @@ import Home from "./Home";
 import { combined } from "./format";
 import { go, href, useApi, useView } from "./hooks";
 import MapView, { type NetworkLayer } from "./MapView";
+import PlanView from "./PlanView";
 import RouteView from "./RouteView";
 import StopView from "./StopView";
 
@@ -52,10 +53,10 @@ export default function App() {
   }, [shapes.data, net.data]);
 
   // The route on the map: the one being viewed, and still the same one after following a
-  // link from it to one of its stops. Home and the method page clear it.
+  // link from it to one of its stops. Home, the method page and the planner clear it.
   const lastRoute = useRef<string | null>(null);
   if (view.name === "route") lastRoute.current = view.id;
-  const overview = view.name === "home" || view.name === "about"; // the map shows the network
+  const overview = view.name === "home" || view.name === "about" || view.name === "plan"; // the map shows the network
   if (overview) lastRoute.current = null;
   const mapRoute = lastRoute.current;
   const detail = useApi<RouteDetail>(mapRoute ? `/routes/${encodeURIComponent(mapRoute)}` : null);
@@ -75,19 +76,23 @@ export default function App() {
           <a className="brand" href={href({ name: "home" })}>
             DRT on time
           </a>
-          <div className="segmented" role="group" aria-label="Days counted">
-            {DAY_TYPES.map(([value, label]) => (
-              <button key={label} aria-pressed={dayType === value} onClick={() => setDayType(value)}>
-                {label}
-              </button>
-            ))}
-          </div>
+          {/* The planner replays the trips' own days, so the day type does nothing there. */}
+          {view.name !== "plan" && (
+            <div className="segmented" role="group" aria-label="Days counted">
+              {DAY_TYPES.map(([value, label]) => (
+                <button key={label} aria-pressed={dayType === value} onClick={() => setDayType(value)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </header>
         <main>
           {view.name === "home" && <Home routes={routes} net={net} dayType={dayType} />}
           {view.name === "about" && <About />}
           {view.name === "route" && <RouteView key={view.id} id={view.id} detail={detail} dayType={dayType} />}
           {view.name === "stop" && <StopView key={view.id} id={view.id} detail={stop} dayType={dayType} />}
+          {view.name === "plan" && <PlanView key={key} view={view} />}
         </main>
         <footer className="muted small">
           <p>
@@ -99,7 +104,8 @@ export default function App() {
             Durham's <a href={LICENCE}>Open Data Licence</a>.
           </p>
           <p>
-            <a href={href({ name: "about" })}>How it's measured</a> · <a href={REPO}>Code</a> ·{" "}
+            <a href={href({ name: "plan" })}>Plan a trip</a> · <a href={href({ name: "about" })}>How it's measured</a> ·{" "}
+            <a href={REPO}>Code</a> ·{" "}
             <a href="/api/docs">API</a>
           </p>
         </footer>

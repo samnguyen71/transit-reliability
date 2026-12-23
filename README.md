@@ -11,8 +11,8 @@ on time.
 [![The map: every route colored by how its on-time rate compares with the network's, beside the network's on time by hour and a list of routes](docs/network-map.png)](https://drt-reliability.northcentralus.cloudapp.azure.com)
 
 **Live now:** on time for the network, every route and every stop, by hour and
-day type, with live departures. **Next (Phase 3):** the trip planner, which
-will pick trips by their odds of arriving on time.
+day type, with live departures, and a [trip planner](https://drt-reliability.northcentralus.cloudapp.azure.com/#/plan) that gives
+each way there its record: how many past days it got there in time.
 
 ## Notable findings
 
@@ -54,6 +54,32 @@ python findings.py ../data ../data/raw/static_gtfs/latest/20261123T204002Z.zip \
     --exclude 2026-11-15,2026-11-16,2026-11-17 --min-days 15 --max-abs-delay 0
 ```
 
+## Planning by the odds
+
+The planner finds ways between two stops by a deadline on the timetable, with a
+connection scan. A change takes at least 2 minutes, and walks of up to 400 m
+between stops count. Then it replays each way on every past day its buses ran,
+with the times they were observed that day. The answer is a count of days, not
+a model. Legs from the same day stay together, so a late first bus and the
+change it made you miss show up together, as they happened.
+
+From Whitby Station to North Campus by 9 am on Thursday 26 November, replayed on
+the days from 19 October to 25 November:
+
+| Leave | Buses | Arrive (scheduled) | Made it |
+| --- | --- | --- | --- |
+| 8:23 | 302, 920 | 8:59 | 5 of 10 days: missed the change on 3, late on 2 |
+| 8:20 | 905, and a 6-minute walk | 8:55 | 18 of 26 days: late on 8 |
+| 8:05 | 905, 920 | 8:39 | 8 of 10 days: missed the change on 2 |
+| 7:55 | 302, 916, 901 | 8:36 | 10 of 25 days: missed a change on 15 |
+
+The latest way to leave made it half the time. Leaving 18 minutes earlier made it
+on 8 days in 10, and the earliest way, with two changes, did worse than either.
+The list stops at the first way that made it on 90% of 5 or more days, or after
+four; here no way did. The planner's rules are in
+[api/transit_api/odds.py](api/transit_api/odds.py), and it doesn't yet prefer
+fewer changes.
+
 ## How it works
 
 ```mermaid
@@ -63,7 +89,7 @@ flowchart LR
     raw -->|nightly| pipeline["Pipeline<br>(Python, DuckDB)"]
     raw -->|timetable, nightly| pg[("Postgres")]
     pg --> pipeline
-    pipeline --> rollups[("Rollups<br>(Parquet)")]
+    pipeline --> rollups[("Visits and rollups<br>(Parquet)")]
     rollups --> api["API<br>(FastAPI)"]
     pg --> api
     raw -->|live departures| api
@@ -78,6 +104,8 @@ flowchart LR
    stop, compares it with the timetable, and adds up the results by route, stop
    and hour.
 3. **Show.** The API reads those totals, and the map shows them.
+4. **Plan.** The API finds ways between stops on the timetable and replays each
+   one on the days its buses ran, against the times observed.
 
 All of it runs on one 1 GB Azure VM. GitHub Actions tests every push and
 builds the images the VM runs.
@@ -87,6 +115,7 @@ builds the images the VM runs.
 | [`logger/`](logger/README.md) | Polls the live feeds every 30 s and archives every snapshot. Running now. |
 | [`pipeline/`](pipeline/OBSERVED_TIMES.md) | Phase 1: turns snapshots into a delay for every stop visit |
 | [`api/`](api/README.md), [`web/`](web/README.md), `proxy/` | Phase 2: the FastAPI backend, the React map, and Caddy in front of both |
+| [`api/transit_api/csa.py`](api/transit_api/csa.py), [`odds.py`](api/transit_api/odds.py) | Phase 3: the trip planner (a connection scan over the timetable, then a replay of each way on past days) |
 | `data/` | The collected data, on the VM only (not in git) |
 
 Start with [logger/README.md](logger/README.md).

@@ -125,6 +125,59 @@ export interface StopSearch {
   results: Stop[];
 }
 
+export interface StopRef {
+  stop_id: string;
+  stop_name: string | null;
+  stop_code: string | null;
+}
+
+export interface RideLeg {
+  kind: "ride";
+  route: Route;
+  trip_id: string;
+  headsign: string | null;
+  from_stop: StopRef;
+  departs: string; // scheduled
+  to_stop: StopRef;
+  arrives: string; // scheduled
+}
+
+export interface WalkLeg {
+  kind: "walk";
+  from_stop: StopRef;
+  to_stop: StopRef;
+  seconds: number; // straight line at 1 m/s
+}
+
+/** The option replayed on the past days its buses ran: a count of days, not a model. */
+export interface PlanOdds {
+  made_it: number;
+  days: number; // with a known outcome
+  rate: number | null;
+  late: number;
+  left_early: number;
+  missed_change: number;
+  not_run: number;
+  unknown: number; // left out: a time the replay needed wasn't observed
+}
+
+export interface PlanOption {
+  departs: string;
+  arrives: string;
+  changes: number;
+  legs: (RideLeg | WalkLeg)[];
+  odds: PlanOdds | null; // null: only a walk
+}
+
+export interface Plan {
+  service_date: string;
+  arrive_by: string;
+  from_stop: Stop;
+  to_stop: Stop;
+  options: PlanOption[]; // the latest-leaving first
+  history: { first_date: string | null; last_date: string | null; excluded: ExcludedDay[] };
+}
+
 /** /api in production (Caddy) and in development (Vite's proxy, vite.config.ts). */
 export const API = "/api";
 

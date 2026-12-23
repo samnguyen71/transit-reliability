@@ -18,6 +18,7 @@
   --problem-bg: #fdeeee;
   --note-bg: #fff6e0;
   --focus: #257de0;
+  --action: #1757ac; /* white text on it is 7:1; on --series it would be 4.1:1 */
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 15px;
   line-height: 1.45;
@@ -238,7 +239,8 @@ h2 {
   font-weight: 650;
   margin-bottom: 6px;
 }
-.search input {
+.search input,
+.field input {
   width: 100%;
   font: inherit;
   padding: 8px 10px;
@@ -530,4 +532,131 @@ details[open] summary {
   .legend-row .swatch {
     width: 14px;
   }
+}
+
+/* The trip planner */
+.plan-link {
+  margin-top: 8px;
+}
+.plan-form {
+  display: grid;
+  gap: 10px;
+}
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.field-label {
+  font-weight: 650;
+}
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.picked {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--hover);
+}
+button.row {
+  width: calc(100% + 12px); /* .row's negative margins */
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+button.row:hover {
+  background: var(--hover);
+}
+button.link {
+  font: inherit;
+  font-size: 0.85rem;
+  color: inherit;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+button.link:disabled {
+  color: var(--ink-2);
+  text-decoration: none;
+  cursor: default;
+}
+.swap {
+  justify-self: start;
+}
+button.primary {
+  font: inherit;
+  font-weight: 600;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--action);
+  color: #ffffff;
+  cursor: pointer;
+}
+button.primary:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.option {
+  padding: 12px 0;
+  border-top: 1px solid var(--grid);
+}
+.option:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.option-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.legs {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.leg {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.leg > a {
+  text-decoration: none;
+}
+.chip.walk {
+  background: var(--grid);
+  color: var(--ink);
+  font-weight: 500;
+}
+.leg-stops {
+  display: grid;
+  color: var(--ink-2);
+}
+.leg-time {
+  display: inline-block;
+  min-width: 5.5em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+a.plain {
+  text-decoration: none;
+}
+a.plain:hover {
+  text-decoration: underline;
 }

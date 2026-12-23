@@ -83,6 +83,17 @@ export default function Home({
         <Problem error={net.error} what="reliability" />
       </section>
 
+      <section className="section">
+        <a className="row" href={href({ name: "plan" })}>
+          <span className="row-main">
+            <strong>Plan a trip</strong>
+            <br />
+            <span className="muted small">Ways to get there by a time, and how often each made it</span>
+          </span>
+          <span aria-hidden>→</span>
+        </a>
+      </section>
+
       <Search />
 
       <Section title="Through the day">
