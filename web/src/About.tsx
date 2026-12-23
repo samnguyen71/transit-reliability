@@ -3,7 +3,8 @@ import { href } from "./hooks";
 const METHOD = "https://github.com/samnguyen71/transit-reliability/blob/main/pipeline/OBSERVED_TIMES.md";
 
 /** The method in plain words. The full rule is pipeline/OBSERVED_TIMES.md; keep the two in
- * step, and the numbers here with api/transit_api/settings.py and window.py. */
+ * step, and the numbers here with api/transit_api/settings.py and window.py (and, for the
+ * planner, csa.py and odds.py). */
 export default function About() {
   return (
     <>
@@ -53,6 +54,26 @@ export default function About() {
         <p>
           On the map, each route is colored by how its percentage compares with the whole
           network's.
+        </p>
+      </section>
+      <section className="section prose">
+        <h2>Planning a trip</h2>
+        <p>
+          <a href={href({ name: "plan" })}>The planner</a> finds ways to get from one stop to
+          another by a time, on the schedule. A change takes at least 2 minutes, and walks between
+          stops up to 400 m apart count, in a straight line at 1 m/s.
+        </p>
+        <p>
+          Each way is then replayed on the past days its buses ran, with the times they were
+          observed: you get to the first stop 2 minutes before the bus is due, and every bus after
+          that has to leave after you reach its stop. A day counts as made it if you got there by
+          the time asked. A late arrival, a missed change, a bus that left early or a cancelled trip
+          counts against it. Days the feed didn't see a time the replay needs are left out.
+        </p>
+        <p>
+          The latest way to leave comes first. The list stops at the first way that made it on at
+          least 90% of 5 or more days, or after 4. These are counts of past days, not a forecast,
+          and the planner doesn't yet prefer fewer changes.
         </p>
       </section>
       <section className="section prose">

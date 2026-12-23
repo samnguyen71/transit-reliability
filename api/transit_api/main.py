@@ -9,6 +9,7 @@ names; DATA_DIR defaults to the repo's data/ folder, and live departures read th
 logger's snapshots in DATA_DIR/raw (see settings.py).
 """
 
+import threading
 from contextlib import asynccontextmanager
 
 import duckdb
@@ -16,7 +17,7 @@ from fastapi import FastAPI
 from psycopg_pool import ConnectionPool
 
 from transit_api import live, rollups
-from transit_api.routers import health, reliability, routes, stops
+from transit_api.routers import health, plan, reliability, routes, stops
 from transit_api.settings import Settings
 
 
@@ -55,9 +56,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Transit reliability", lifespan=lifespan)
     app.state.settings = settings
     app.state.network_shapes = {}  # routers/routes.network_shapes
+    app.state.plan_networks = {}   # routers/plan.network
+    app.state.plan_lock = threading.Lock()
     app.include_router(routes.router)
     app.include_router(stops.router)
     app.include_router(reliability.router)
+    app.include_router(plan.router)
     app.include_router(health.router)
 
     return app

@@ -109,6 +109,9 @@ export default function StopView({ id, detail, dayType }: { id: string; detail: 
               ))}
           </p>
         )}
+        <p className="small plan-link">
+          <a href={href({ name: "plan", from: id })}>Plan a trip from here</a>
+        </p>
       </section>
 
       <Departures id={id} />

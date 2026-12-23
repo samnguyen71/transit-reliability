@@ -1,7 +1,7 @@
 # Map
 
 The page: a map of each route with how often its buses run on time, stop search, live
-departures, and on time by hour. React, TypeScript and [MapLibre](https://maplibre.org),
+departures, on time by hour, and a trip planner. React, TypeScript and [MapLibre](https://maplibre.org),
 built with Vite. The base map is [OpenFreeMap](https://openfreemap.org) (OpenStreetMap
 data, no key). Everything it shows comes from the API at `/api`.
 
@@ -36,14 +36,15 @@ in `docker-compose.yml` is that image. CI builds it and the VM pulls it: see "De
 
 | File | What it does |
 | --- | --- |
-| `src/App.tsx` | The panel and the map; which view is open (`#/route/917`, `#/stop/93622`, `#/about`) |
+| `src/App.tsx` | The panel and the map; which view is open (`#/route/917`, `#/stop/93622`, `#/plan?from=2576&to=698&by=09:00`, `#/about`) |
 | `src/Home.tsx` | The network's on time, overall and by hour; stop search; routes by number or least on time |
 | `src/About.tsx` | How it's measured |
 | `src/RouteView.tsx` | A route: first stop, timepoints and last stop per direction, by hour |
 | `src/StopView.tsx` | A stop: next departures (refreshed every 30 s) and on time per route |
+| `src/PlanView.tsx` | The trip planner: two stops and an arrive-by time, then ways there with how often each made it |
 | `src/MapView.tsx` | The map: the route's path and stops, the selected stop |
 | `src/HourChart.tsx` | On time by scheduled hour, with a table view |
-| `src/format.ts` | How numbers read: percentages, delays, the map's color bands |
+| `src/format.ts` | How numbers read: percentages, delays, the map's color bands, the planner's times and odds |
 | `src/hooks.ts` | Fetching from the API, and the view in the URL's `#` |
 | `src/api.ts` | The API's response types (from `api/transit_api/models.py`) and `getJSON` |
 

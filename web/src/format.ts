@@ -1,4 +1,4 @@
-import type { Reliability, Route } from "./api";
+import type { PlanOdds, Reliability, Route } from "./api";
 
 export const TIMEZONE = "America/Toronto"; // DRT's, as in api/transit_api/settings.py
 
@@ -111,4 +111,77 @@ export function band(rate: number | null, network: number | null) {
 export function points(rate: number, network: number): string {
   const p = Math.round((rate - network) * 100);
   return p === 0 ? "same as the network" : `${p > 0 ? "+" : "−"}${Math.abs(p)} pts`;
+}
+
+// Trip planning. A service day runs from 4 am to 4 am, as in serviceOrder: a time before
+// 4 am is the night after its service date, and buses at 1 am are still yesterday's.
+const SERVICE_DAY_STARTS = 4 * 60;
+
+const localFmt = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TIMEZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** now in DRT's time zone: its date (YYYY-MM-DD) and minutes after midnight. */
+function local(now: Date): { date: string; min: number } {
+  const p = Object.fromEntries(localFmt.formatToParts(now).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute) };
+}
+
+/** Today's service date: yesterday's until 4 am. */
+export function serviceToday(now = new Date()): string {
+  const { date, min } = local(now);
+  if (min >= SERVICE_DAY_STARTS) return date;
+  const d = new Date(date + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/** "9:05" or "09:05" as minutes after midnight; null if it isn't a time of day. */
+export function minutes(t: string | undefined): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(t ?? "");
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+/** As <input type="time"> takes it: 09:05. */
+export function hhmm(min: number): string {
+  return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+}
+
+/** A default arrive-by: an hour from now, rounded up to 5 minutes. */
+export function inAnHour(now = new Date()): string {
+  return hhmm((Math.ceil((local(now).min + 60) / 5) * 5) % (24 * 60));
+}
+
+/** /plan's arrive_by, in GTFS service-day time: 1:30 is 25:30, the night after. */
+export function arriveBy(min: number): string {
+  const m = min < SERVICE_DAY_STARTS ? min + 24 * 60 : min;
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+}
+
+const MISSES: [keyof PlanOdds, string][] = [
+  ["late", "late"],
+  ["missed_change", "missed the change"],
+  ["left_early", "the bus left early"],
+  ["not_run", "a bus didn't run"],
+];
+
+function days(n: number): string {
+  return n === 1 ? "1 day" : `${count(n)} days`;
+}
+
+/** "Made it on 5 of 10 days. Late on 3, missed the change on 2. Left out: 1 day not fully
+ * observed." */
+export function oddsText(o: PlanOdds): string {
+  const unseen = o.unknown ? ` Left out: ${days(o.unknown)} not fully observed.` : "";
+  if (o.days === 0) return "No past days to go by." + unseen;
+  const missed = MISSES.filter(([k]) => o[k]).map(([k, label]) => `${label} on ${o[k]}`);
+  const why = missed.length ? ` ${missed.join(", ").replace(/^./, (c) => c.toUpperCase())}.` : "";
+  return `Made it on ${count(o.made_it)} of ${days(o.days)}.${why}${unseen}`;
 }
