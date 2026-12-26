@@ -26,8 +26,7 @@ The usual transit standard:
 - **Arrival at the last stop.** On time = no more than 5 minutes late; early counts as
   on time.
 
-The window (−1 / +5 min) is the common default. Check it against DRT's published
-definition before reporting numbers as comparable to theirs.
+The window (−1 / +5 min) is the common default.
 
 ## Trip instance
 
