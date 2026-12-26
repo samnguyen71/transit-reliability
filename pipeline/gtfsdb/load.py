@@ -438,7 +438,7 @@ def main():
         for zip_path in args.zip_files:
             try:
                 load_zip(conn, zip_path, args.expect_weekday, args.expect_weekend)
-            except Exception as err:
+            except Exception as err:  # noqa: BLE001 - report the zip and go on to the next
                 failures += 1
                 print(f"Failed to load '{zip_path}'. Transaction rolled back. Error: {err}", file=sys.stderr)
 

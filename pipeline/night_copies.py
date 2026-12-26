@@ -58,7 +58,7 @@ def main() -> None:
             feed = gtfs_realtime_pb2.FeedMessage()
             try:
                 feed.ParseFromString(gzip.decompress(path.read_bytes()))
-            except Exception:
+            except Exception:  # noqa: BLE001 - count an unreadable snapshot and go on
                 bad += 1
                 continue
             files += 1
