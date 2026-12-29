@@ -11,7 +11,7 @@ DRT's TripUpdates, as measured on 2026-11-05 (OBSERVED_TIMES.md has the scoring 
 - Absolute times only. arrival.time holds the departure, and departure.time is a worse
   copy of it, so a stop's time is arrival.time, or departure.time if that's all there is.
 - A trip enters the feed 60 min before its first departure. A passed stop stays a median
-  202 s (p90 583 s) after its time, frozen, so callers drop past times themselves.
+  57 s (p90 112 s) after its time, frozen, so callers drop past times themselves.
 - About 227 trips and 7,500 stop updates per snapshot, 64 KiB gzipped: parsing and
   indexing take under 10 ms, so a snapshot is parsed once per file, and nothing else is
   cached.

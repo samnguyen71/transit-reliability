@@ -15,7 +15,7 @@ For each scheduled departure, the feed's trip is looked up under (trip_id or one
 
 An update whose stop_id isn't the scheduled stop (a detour renumbering) is ignored.
 Then anything whose time (predicted, else scheduled) is more than PAST_GRACE ago is
-dropped: the feed keeps a passed stop's frozen time a median 202 s.
+dropped: the feed keeps a passed stop's frozen time a median 57 s (p90 112 s).
 """
 
 from __future__ import annotations
