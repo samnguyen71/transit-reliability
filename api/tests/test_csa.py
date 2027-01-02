@@ -74,6 +74,20 @@ def test_build_network():
     assert hops == [("A", 0, "B", 600, True, True),
                     ("B", 660, "C", 660, False, True)]  # arrives when it leaves, not before
     assert n.by_arr == n.by_dep[::-1]
+    assert n.nth == {}
+
+
+def test_a_loop_numbers_its_visits():
+    # Odds matches a ride's stops to the observed times by trip, stop and which visit to
+    # the stop it is, so getting off at the end of a loop isn't the loop's start. A row
+    # without times counts too, as it does in observe's visits.
+    n = network({"7.1": [("T", "8:00"), ("X", "8:10"), ("T", None), ("Y", "8:20"),
+                         ("T", "8:30")]})
+    assert n.nth == {(0, 3): 2, (0, 5): 3}
+    assert csa.plan(n, "X", "T", hm("9:00")).legs == (
+        Ride("7.1", "7", "X", 2, hm("8:10"), "T", 5, hm("8:30"), from_nth=1, to_nth=3),)
+    assert csa.plan(n, "T", "Y", hm("9:00")).legs == (
+        ride("7.1", "T", 1, "8:00", "Y", 4, "8:20"),)
 
 
 # Hand-built journeys: one rule each ---------------------------------------------------
@@ -247,6 +261,9 @@ def follows_timetable(n: csa.Network, trips: dict, j: Journey, origin: str,
             assert (on[0], on[1], off[0], off[1]) == (leg.from_stop, leg.departs, leg.to_stop,
                                                       leg.arrives)
             assert leg.from_seq < leg.to_seq and not on[2] and not off[3]
+            visited = [v[0] for v in trips[leg.trip_id]]
+            assert (leg.from_nth, leg.to_nth) == (visited[:leg.from_seq].count(leg.from_stop),
+                                                  visited[:leg.to_seq].count(leg.to_stop))
             assert leg.departs >= now + (csa.CHANGE_S if rode else 0)
             now, rode = leg.arrives, True
         here, last = leg.to_stop, leg

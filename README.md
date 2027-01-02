@@ -68,17 +68,22 @@ the days from 19 October to 25 November:
 
 | Leave | Buses | Arrive (scheduled) | Made it |
 | --- | --- | --- | --- |
-| 8:23 | 302, 920 | 8:59 | 5 of 10 days: missed the change on 3, late on 2 |
+| 8:23 | 302, 920 | 8:59 | 11 of 24 days: late on 8, missed the change on 5 |
 | 8:20 | 905, and a 6-minute walk | 8:55 | 18 of 26 days: late on 8 |
-| 8:05 | 905, 920 | 8:39 | 8 of 10 days: missed the change on 2 |
+| 8:05 | 905, 920 | 8:39 | 17 of 23 days: missed the change on 6 |
 | 7:55 | 302, 916, 901 | 8:36 | 10 of 25 days: missed a change on 15 |
 
-The latest way to leave made it half the time. Leaving 18 minutes earlier made it
-on 8 days in 10, and the earliest way, with two changes, did worse than either.
-The list stops at the first way that made it on 90% of 5 or more days, or after
-four; here no way did. The planner's rules are in
-[api/transit_api/odds.py](api/transit_api/odds.py), and it doesn't yet prefer
-fewer changes.
+The latest way to leave made it less than half the time, and so did the earliest,
+with two changes. Leaving 18 minutes earlier, on the 905 and then the 920, made it
+on about 3 days in 4. The list stops at the first way that made it on 90% of 5 or
+more days, or after four; here no way did. A day on which a time the replay needs
+wasn't observed is left out, so the counts differ.
+
+Days are matched by trip and stop, not by the stop's number in the trip: DRT
+re-publishes a timetable with stops added or taken out, which renumbers the rest.
+The 920's North Campus stop went from 50th to 51st on 6 November. The planner's
+rules are in [api/transit_api/odds.py](api/transit_api/odds.py), and it doesn't
+yet prefer fewer changes.
 
 ## How it works
 

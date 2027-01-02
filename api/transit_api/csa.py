@@ -32,7 +32,7 @@ from __future__ import annotations
 import bisect
 import itertools
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import NamedTuple
@@ -74,6 +74,9 @@ class Network:
     deps: list[int]                     # by_dep's departures, to bisect
     neg_arrs: list[int]                 # by_arr's arrivals negated (so ascending), to bisect
     walks: list[list[tuple[int, int]]]  # stop -> [(stop within MAX_WALK_M, seconds)]
+    # (trip, stop_sequence) -> n, for a trip's nth visit to a stop it visits more than
+    # once (a loop), n > 1. Every other visit is the first.
+    nth: dict[tuple[int, int], int]
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,11 +84,13 @@ class Ride:
     trip_id: str
     route_id: str
     from_stop: str
-    from_seq: int     # with trip_id, the visit to look up in the observed times
+    from_seq: int     # stop_sequence in this date's feed
     departs: int      # scheduled, in service-day seconds
     to_stop: str
     to_seq: int
     arrives: int
+    from_nth: int = 1  # which of the trip's visits to from_stop this is: 2 for a loop's
+    to_nth: int = 1    # second pass. With trip_id and the stop, the visit odds looks up.
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,8 +147,8 @@ def build_network(visits: Iterable[Mapping], coords: Mapping[str, tuple[float, f
     visits: the date's rows of gtfs.scheduled_stop_visits, in any order: trip_id,
     route_id, stop_sequence, stop_id, arrival_secs and departure_secs, and pickup_type and
     drop_off_type from gtfs.stop_times (missing or NULL is regular). A row without times
-    is left out. A hop that would arrive before it leaves (a timetable error; DRT has none)
-    arrives when it leaves.
+    makes no connection, but still counts in Network.nth. A hop that would arrive before
+    it leaves (a timetable error; DRT has none) arrives when it leaves.
 
     coords: stop_id -> (lat, lon), for the walks. Give every stop of the feed, so that a
     stop without service that day can still walk to one with some.
@@ -160,16 +165,25 @@ def build_network(visits: Iterable[Mapping], coords: Mapping[str, tuple[float, f
 
     by_trip: dict[str, list[Mapping]] = defaultdict(list)
     for v in visits:
-        if v["arrival_secs"] is not None and v["departure_secs"] is not None:
-            by_trip[v["trip_id"]].append(v)
+        by_trip[v["trip_id"]].append(v)
     trips: list[tuple[str, str]] = []
     conns: list[Conn] = []
+    nth: dict[tuple[int, int], int] = {}
     for trip_id, rows in by_trip.items():
+        rows.sort(key=lambda v: v["stop_sequence"])
+        seen: Counter[str] = Counter()  # over every row, as observe's visits have them
+        repeats = []
+        for v in rows:
+            seen[v["stop_id"]] += 1
+            if seen[v["stop_id"]] > 1:
+                repeats.append((v["stop_sequence"], seen[v["stop_id"]]))
+        rows = [v for v in rows
+                if v["arrival_secs"] is not None and v["departure_secs"] is not None]
         if len(rows) < 2:
             continue
-        rows.sort(key=lambda v: v["stop_sequence"])
         t = len(trips)
         trips.append((trip_id, rows[0]["route_id"]))
+        nth.update(((t, seq), n) for seq, n in repeats)
         for a, b in itertools.pairwise(rows):
             dep = a["departure_secs"]
             conns.append(Conn(dep, max(b["arrival_secs"], dep), index(a["stop_id"]),
@@ -184,7 +198,7 @@ def build_network(visits: Iterable[Mapping], coords: Mapping[str, tuple[float, f
     for a, near in footpaths(coords, max_walk_m, walk_m_per_s).items():
         walks[stop_index[a]] = [(stop_index[b], s) for b, s in near]
     return Network(stops, stop_index, trips, by_dep, by_arr, [c.dep for c in by_dep],
-                   [-c.arr for c in by_arr], walks)
+                   [-c.arr for c in by_arr], walks, nth)
 
 
 def latest_departure(net: Network, origin: str, target: str, deadline: int, *,
@@ -336,7 +350,9 @@ def _journey(net: Network, o: int, g: int, arrives: int,
             legs.append(Walk(stops[off.arr_stop], stops[here], w))
         trip_id, route_id = net.trips[on.trip]
         legs.append(Ride(trip_id, route_id, stops[on.dep_stop], on.dep_seq, on.dep,
-                         stops[off.arr_stop], off.arr_seq, off.arr))
+                         stops[off.arr_stop], off.arr_seq, off.arr,
+                         net.nth.get((on.trip, on.dep_seq), 1),
+                         net.nth.get((off.trip, off.arr_seq), 1)))
         here = on.dep_stop
         if here == o:
             break

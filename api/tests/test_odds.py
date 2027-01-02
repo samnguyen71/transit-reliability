@@ -28,7 +28,8 @@ def visits(on1: int | str = 0, off1: int | str = 0, on2: int | str = 0,
     """The four visits TRIP needs: a delay in seconds (observed), or a status."""
     def v(x):
         return ("observed", x) if isinstance(x, int) else (x, None)
-    return {("1.1", 1): v(on1), ("1.1", 3): v(off1), ("2.1", 2): v(on2), ("2.1", 5): v(off2)}
+    return {("1.1", "A", 1): v(on1), ("1.1", "B", 1): v(off1), ("2.1", "B2", 1): v(on2),
+            ("2.1", "C", 1): v(off2)}
 
 
 def day(**kw) -> tuple[str, int | None]:
@@ -36,7 +37,8 @@ def day(**kw) -> tuple[str, int | None]:
 
 
 def test_on_time():
-    assert odds.needs(TRIP) == [("1.1", 1), ("1.1", 3), ("2.1", 2), ("2.1", 5)]
+    assert odds.needs(TRIP) == [("1.1", "A", 1), ("1.1", "B", 1), ("2.1", "B2", 1),
+                                ("2.1", "C", 1)]
     assert day() == ("made_it", hm("8:45"))
 
 
@@ -81,9 +83,10 @@ def test_replay_and_summarize():
     history = {
         date(2026, 10, 21): visits(off2=301),
         date(2026, 10, 19): visits(),
-        date(2026, 10, 20): {**visits(), ("1.1", 3): ("lost", None)},
+        date(2026, 10, 20): {**visits(), ("1.1", "B", 1): ("lost", None)},
         # Route 2's trip didn't run this day (another service): not a day for TRIP.
-        date(2026, 10, 24): {("1.1", 1): ("observed", 0), ("1.1", 3): ("observed", 0)},
+        date(2026, 10, 24): {("1.1", "A", 1): ("observed", 0),
+                             ("1.1", "B", 1): ("observed", 0)},
         date(2026, 10, 22): visits(on1=-200),
     }
     days = odds.replay(TRIP, BY, history)
@@ -115,31 +118,39 @@ def test_enough_options():
 # load_history ---------------------------------------------------------------------------
 
 def write_visits(folder, d: date, rows: list[tuple]) -> None:
-    """rows: (trip_id, stop_sequence, status, delay_s), with the other columns the real
-    files have around them."""
+    """rows: (trip_id, stop_sequence, stop_id, status, delay_s), with the other columns the
+    real files have around them."""
     (folder / "visits").mkdir(parents=True, exist_ok=True)
     pq.write_table(pa.table({
         "service_date": pa.array([d] * len(rows), pa.date32()),
         "trip_id": [r[0] for r in rows],
         "route_id": ["1"] * len(rows),
         "stop_sequence": pa.array([r[1] for r in rows], pa.int32()),
-        "stop_id": ["S"] * len(rows),
-        "status": [r[2] for r in rows],
-        "delay_s": pa.array([r[3] for r in rows], pa.int32()),
+        "stop_id": [r[2] for r in rows],
+        "status": [r[3] for r in rows],
+        "delay_s": pa.array([r[4] for r in rows], pa.int32()),
     }), folder / "visits" / f"{d.isoformat()}.parquet")
 
 
 def test_load_history(tmp_path):
-    rows = [("1.1", 1, "observed", -30), ("1.1", 2, "observed", 15),
-            ("1.1", 3, "lost", None), ("2.1", 1, "observed", 99)]
-    for d in (19, 20, 21, 22):
+    # Trip 1.1 is a loop: A, B, A again. The 10-21 file is from a zip of the same timetable
+    # that had a stop X before B, so B and the second A had other stop_sequences then.
+    rows = [("1.1", 1, "A", "observed", -30), ("1.1", 2, "B", "observed", 15),
+            ("1.1", 3, "A", "lost", None), ("2.1", 1, "A", "observed", 99)]
+    older = [("1.1", 1, "A", "observed", -30), ("1.1", 2, "X", "observed", 0),
+             ("1.1", 3, "B", "observed", 15), ("1.1", 4, "A", "lost", None),
+             ("2.1", 1, "A", "observed", 99)]
+    for d in (19, 20, 22):
         write_visits(tmp_path, date(2026, 10, d), rows)
+    write_visits(tmp_path, date(2026, 10, 21), older[::-1])  # in any order
     (tmp_path / "visits" / "_tmp").mkdir()  # observe's scratch folder, and a stray file
     (tmp_path / "visits" / "notes.parquet").write_bytes(b"not a date")
     con = duckdb.connect()
-    history = odds.load_history(con, tmp_path, [("1.1", 1), ("1.1", 3), ("1.1", 1)],
-                                before=date(2026, 10, 22), exclude={date(2026, 10, 20)})
-    want = {("1.1", 1): ("observed", -30), ("1.1", 3): ("lost", None)}
+    keys = [("1.1", "A", 1), ("1.1", "B", 1), ("1.1", "A", 2), ("1.1", "A", 1)]
+    history = odds.load_history(con, tmp_path, keys, before=date(2026, 10, 22),
+                                exclude={date(2026, 10, 20)})
+    want = {("1.1", "A", 1): ("observed", -30), ("1.1", "B", 1): ("observed", 15),
+            ("1.1", "A", 2): ("lost", None)}
     assert history == {date(2026, 10, 19): want, date(2026, 10, 21): want}
     assert odds.load_history(con, tmp_path, []) == {}
-    assert odds.load_history(con, tmp_path / "nothing", [("1.1", 1)]) == {}
+    assert odds.load_history(con, tmp_path / "nothing", [("1.1", "A", 1)]) == {}

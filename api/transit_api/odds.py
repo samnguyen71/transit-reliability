@@ -21,7 +21,11 @@ after you're off. A missed bus is a miss: the replay doesn't catch the next one.
 
 Matching on trip_id gives the day type and the timetable version for free: a weekday
 trip's history is the weekdays of its own timetable. It also means history starts again
-with each timetable.
+with each timetable. Within a trip, a visit is matched by its stop and which visit to that
+stop it is (the first, or a loop's second), not by stop_sequence: DRT re-publishes a
+timetable's zip with the same trip_ids and a stop added or taken out, which renumbers the
+stops after it. Between the 2026-10-27 and 2026-11-23 zips, 946 trips on 12 routes had a
+stop_sequence that was another stop's.
 
 Everything but load_history is pure.
 """
@@ -46,8 +50,8 @@ ENOUGH_RATE = 0.9      # options: stop at the first one that made it this often.
 MIN_DAYS = 5           # ...on at least this many days
 MOST_OPTIONS = 4
 
-Key = tuple[str, int]  # (trip_id, stop_sequence)
-# service_date -> (trip_id, stop_sequence) -> (status, delay_s)
+Key = tuple[str, str, int]  # (trip_id, stop_id, nth visit of the trip to that stop)
+# service_date -> Key -> (status, delay_s)
 History = dict[date, dict[Key, tuple[str, int | None]]]
 
 
@@ -72,7 +76,8 @@ class Odds:
 
 def needs(journey: Journey) -> list[Key]:
     """The visits a replay looks up: where you get on and off each bus."""
-    return [k for r in journey.rides for k in ((r.trip_id, r.from_seq), (r.trip_id, r.to_seq))]
+    return [k for r in journey.rides
+            for k in ((r.trip_id, r.from_stop, r.from_nth), (r.trip_id, r.to_stop, r.to_nth))]
 
 
 def replay_day(journey: Journey, deadline: int,
@@ -88,14 +93,14 @@ def replay_day(journey: Journey, deadline: int,
             now, missed = leg.departs - AT_STOP_EARLY_S, "left_early"
         else:
             missed = "missed_change"
-        status, delay = visits[leg.trip_id, leg.from_seq]
+        status, delay = visits[leg.trip_id, leg.from_stop, leg.from_nth]
         if status in NOT_RUN:
             return "not_run", None
         if status != "observed" or delay is None:
             return "unknown", None
         if leg.departs + delay < now:
             return missed, None
-        status, delay = visits[leg.trip_id, leg.to_seq]
+        status, delay = visits[leg.trip_id, leg.to_stop, leg.to_nth]
         if status in NOT_RUN:
             return "not_run", None
         if status != "observed" or delay is None:
@@ -141,7 +146,8 @@ def load_history(con: duckdb.DuckDBPyConnection, observed: Path, keys: Iterable[
                  before: date | None = None, exclude: Collection[date] = ()) -> History:
     """The visits under keys from OBSERVED/visits/<date>.parquet, for dates before
     `before` and not in exclude (days with too little coverage, say). Only those dates'
-    files are read."""
+    files are read. A trip's visits to a stop are numbered in stop_sequence order, as
+    csa.build_network numbers them."""
     keys = sorted(set(keys))
     files = []
     for f in sorted((observed / "visits").glob("*.parquet")):
@@ -154,13 +160,21 @@ def load_history(con: duckdb.DuckDBPyConnection, observed: Path, keys: Iterable[
     if not keys or not files:
         return {}
     rows = con.execute("""
-        SELECT v.service_date, trip_id, stop_sequence, v.status, v.delay_s
-        FROM read_parquet(?) v
-        JOIN (SELECT unnest(?::VARCHAR[]) AS trip_id,
-                     unnest(?::INTEGER[]) AS stop_sequence) k
-          USING (trip_id, stop_sequence)
-    """, [files, [k[0] for k in keys], [k[1] for k in keys]]).fetchall()
+        WITH k AS (
+            SELECT unnest(?::VARCHAR[]) AS trip_id, unnest(?::VARCHAR[]) AS stop_id,
+                   unnest(?::INTEGER[]) AS nth
+        ), v AS (
+            SELECT service_date, trip_id, stop_id, status, delay_s,
+                   row_number() OVER (PARTITION BY service_date, trip_id, stop_id
+                                      ORDER BY stop_sequence) AS nth
+            FROM read_parquet(?)
+            WHERE trip_id IN (SELECT trip_id FROM k)
+        )
+        SELECT service_date, trip_id, stop_id, nth, status, delay_s
+        FROM v JOIN k USING (trip_id, stop_id, nth)
+    """, [[k[0] for k in keys], [k[1] for k in keys], [k[2] for k in keys],
+          files]).fetchall()
     history: History = {}
-    for d, trip_id, seq, status, delay in rows:
-        history.setdefault(d, {})[trip_id, seq] = (status, delay)
+    for d, trip_id, stop_id, nth, status, delay in rows:
+        history.setdefault(d, {})[trip_id, stop_id, nth] = (status, delay)
     return history
