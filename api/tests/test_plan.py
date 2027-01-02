@@ -22,6 +22,7 @@ from transit_api.settings import Settings
 WED = date(2026, 11, 25)
 ON_TIME = [("t1", 1, "observed", 0), ("t1", 3, "observed", 0),
            ("t2", 1, "observed", 0), ("t2", 3, "observed", 0)]
+STOPS = {1: "1", 3: "4"}  # t1's and t2's stop_sequence -> stop_id
 
 
 @pytest.fixture
@@ -37,10 +38,15 @@ def plan(api, frm="1", to="4", by="9:30", **params):
     return api.get("/plan", params={"from": frm, "to": to, "arrive_by": by, **params})
 
 
+def rows(*changes: tuple) -> list[tuple]:
+    """ON_TIME with changes replacing rows by (trip_id, stop_sequence), as write_visits
+    takes them."""
+    by_key = {(r[0], r[1]): r for r in ON_TIME + list(changes)}
+    return [(t, seq, STOPS[seq], status, delay) for t, seq, status, delay in by_key.values()]
+
+
 def visits(api, d: date, *changes: tuple) -> None:
-    """ON_TIME on date d, with changes replacing rows by (trip_id, stop_sequence)."""
-    rows = {(r[0], r[1]): r for r in ON_TIME + list(changes)}
-    write_visits(api.data / "observed", d, list(rows.values()))
+    write_visits(api.data / "observed", d, rows(*changes))
 
 
 def test_plan(api):
@@ -85,6 +91,20 @@ def test_stops_at_the_first_safe_option(api):
     options = plan(api).json()["options"]
     assert [o["odds"]["made_it"] for o in options] == [5]  # 5 of 5: no need to go earlier
     assert len(plan(api, max_options=1).json()["options"]) == 1
+
+
+def test_stops_renumbered_since(api):
+    # 11-05 and 11-06 were observed under an earlier zip of the same timetable, with a
+    # stop (3) before the terminal that has since been taken out: the terminal was
+    # stop_sequence 4 then. The trips' visits to stop 4 count, not whatever was 3.
+    for d in (2, 3, 4):
+        visits(api, date(2026, 11, d))
+    older = [(t, 4 if seq == 3 else seq, *rest) for t, seq, *rest in rows()]
+    older += [("t1", 3, "3", "observed", 3600), ("t2", 3, "3", "observed", 3600)]
+    for d in (5, 6):
+        write_visits(api.data / "observed", date(2026, 11, d), older)
+    options = plan(api).json()["options"]
+    assert [(o["odds"]["made_it"], o["odds"]["days"]) for o in options] == [(5, 5)]
 
 
 def test_change_and_walk(api):
