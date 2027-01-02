@@ -12,6 +12,10 @@ setWorkerUrl(workerUrl);
 // OpenFreeMap: OpenStreetMap vector tiles, free, no key. Its attribution shows on the map.
 const STYLE = "https://tiles.openfreemap.org/styles/positron";
 const DURHAM: [number, number] = [-78.93, 43.93];
+// How far the map pans and zooms out: Durham, and Scarborough, where the 900, 920, 921 and
+// N1 end. The whole view stays inside this box, so it is wider than the network: any
+// tighter and a wide screen could not fit the 618 (to Beaverton) from top to bottom.
+const MAX_BOUNDS: [[number, number], [number, number]] = [[-79.75, 43.65], [-78.25, 44.6]];
 
 /** Every route, colored by its on time against the network's (the home view). */
 export interface NetworkLayer {
@@ -141,6 +145,7 @@ export default function MapView({ network, route, stop, onStopClick, onRouteClic
       style: STYLE,
       center: DURHAM,
       zoom: 10,
+      maxBounds: MAX_BOUNDS,
       attributionControl: { compact: true },
     });
     map.current = m;
